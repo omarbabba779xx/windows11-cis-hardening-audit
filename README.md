@@ -36,7 +36,7 @@ L'ambition n'est pas d'atteindre un score, mais de **pouvoir justifier chaque é
    - [4.3 Maintien de l'usage du poste](#43-maintien-de-lusage-du-poste)
    - [4.4 Incident de stabilité 0xEF](#44-incident-de-stabilité-0xef)
    - [4.5 Section utilisateur du CIS : diagnostic d'une interaction entre deux mesures](#45-section-utilisateur-du-cis--diagnostic-dune-interaction-entre-deux-mesures)
-   - [4.6 Contre-mesure par la baseline Microsoft 25H2](#46-contre-mesure-par-la-baseline-microsoft-25h2)
+   - [4.6 Recoupement avec les baselines Microsoft](#46-recoupement-avec-les-baselines-microsoft)
    - [4.7 BitLocker : un arbitrage entre protection effective et conformité](#47-bitlocker--un-arbitrage-entre-protection-effective-et-conformité)
 5. [Tests d'attaque](#5-tests-dattaque)
 6. [Registre des exceptions](#6-registre-des-exceptions)
@@ -140,6 +140,10 @@ Quatre principes ont été appliqués de manière constante :
 
 Le poste est installé avec un **compte local** (il n'est rattaché à aucun domaine ni à un compte Microsoft) et avec les additions invité de VirtualBox, nécessaires au dossier partagé en lecture seule qui sert au transfert des outils et des scripts. Un inventaire initial (comptes, ports, pare-feu, partages, services, Defender) et une première mesure HardeningKitty établissent l'état de départ : **165 contrôles conformes sur 647**.
 
+![Mesure initiale : 165 contrôles conformes sur 647](captures/00-etat-initial/01-score-initial-165-sur-647.png)
+
+*Mesure initiale HardeningKitty, liste CIS machine : score 3,29, 165 contrôles conformes sur 647.*
+
 ### 4.2 Durcissement de la configuration machine
 
 Le durcissement a été conduit en **20 lots** thématiques. Les constats principaux, par domaine, sont les suivants.
@@ -159,6 +163,38 @@ Le durcissement a été conduit en **20 lots** thématiques. Les constats princi
 **Politique de mots de passe.** La complexité, d'abord constatée non conforme, est imposée par `secedit` puis vérifiée par une relecture de la stratégie exportée.
 
 ![Politique de mots de passe appliquée par secedit](captures/01-durcissement-machine/01-politique-mot-de-passe-secedit.png)
+
+La comparaison des stratégies exportées avant (`<=`) et après (`=>`) le lot confirme le changement : longueur minimale 14, historique 24, seuil de verrouillage 5, durée et fenêtre de verrouillage 15 minutes.
+
+![Stratégie de mots de passe avant et après](captures/01-durcissement-machine/04-mots-de-passe-avant-apres.png)
+
+**Réseau et identité système.** Une relecture groupée atteste la désactivation des protocoles hérités et la protection des secrets en mémoire : SMBv1 désactivé (serveur et fonctionnalité), LLMNR à 0, NTLMv2 seul (niveau 5), NetBIOS désactivé sur les deux cartes (option 2), `RunAsPPL = 2`, WDigest à 0. L'événement Wininit 12 confirme le démarrage de LSASS en processus protégé.
+
+![Réseau et identité système](captures/01-durcissement-machine/05-reseau-et-identite-systeme.png)
+
+**Journalisation.** Les sous-catégories d'audit manquantes sont activées par `auditpol`, en succès et en échec selon la recommandation CIS.
+
+![Sous-catégories d'audit activées par auditpol](captures/01-durcissement-machine/06-journalisation-auditpol.png)
+
+**Pare-feu.** Avant le lot, l'action entrante par défaut n'était pas configurée et aucun paquet n'était journalisé ; après le lot, les trois profils bloquent le trafic entrant non sollicité et journalisent les paquets bloqués et autorisés dans un fichier de 16 Mo.
+
+![Profils du pare-feu avant et après](captures/01-durcissement-machine/07-pare-feu-avant-apres.png)
+
+**Attribution des droits utilisateurs.** La relecture de la stratégie exportée montre l'accès réseau réservé aux Administrateurs et aux Utilisateurs du Bureau à distance, l'ouverture de session locale réservée aux Administrateurs et aux Utilisateurs, et le refus de session locale pour le groupe Invités (`S-1-5-32-546`).
+
+![Droits utilisateurs après application](captures/01-durcissement-machine/08-droits-utilisateurs.png)
+
+**Microsoft Defender.** Protection cloud élevée (MAPS 2, niveau de blocage 2), blocage des applications potentiellement indésirables, protection réseau active, accès contrôlé aux dossiers en mode audit, règles de réduction de la surface d'attaque (ASR) déployées et protection contre les altérations active ; aucune des protections en temps réel n'est désactivée.
+
+![Configuration de Microsoft Defender](captures/01-durcissement-machine/09-defender-protection-cloud-asr.png)
+
+**Services.** Dix services inutiles ou exposés (registre distant, spouleur d'impression, SSDP, UPnP, géolocalisation, services Xbox) sont arrêtés et désactivés.
+
+![Services arrêtés et désactivés](captures/01-durcissement-machine/10-services-desactives.png)
+
+**AppLocker.** Les règles ont d'abord été déployées en mode audit : l'événement 8003 signale une exécution autorisée qui aurait été bloquée. Après le passage en mode blocage, l'événement 8004 atteste que la même exécution est empêchée.
+
+![AppLocker : audit puis blocage](captures/01-durcissement-machine/11-applocker-audit-puis-blocage.png)
 
 **Administrator protection.** Introduit à la suite du recoupement avec la baseline Microsoft, ce mécanisme impose une authentification explicite pour toute élévation ; la console élevée s'exécute sous un compte d'élévation distinct et caché, `admin_omar`, au niveau d'intégrité élevé.
 
@@ -197,6 +233,10 @@ Le 16/12/2026, le poste a subi un arrêt brutal (`0xEF CRITICAL_PROCESS_DIED`) a
 
 Les 13 contrôles de la section 19 du CIS (notifications sur l'écran de verrouillage, pièces jointes, Spotlight, Copilot, Windows Installer, etc.) se règlent dans le **profil de chaque utilisateur**. Ils n'étaient pas couverts par les 20 lots : **1/13** au départ. Leur traitement a mis au jour une interaction non documentée entre deux mesures de sécurité.
 
+![Mesure initiale de la section utilisateur : 1 sur 13](captures/04-cis-section-utilisateur/00-mesure-initiale-1-sur-13.png)
+
+*Mesure initiale de la section utilisateur, avec une liste dont la signature est vérifiée : 1 contrôle conforme sur 13.*
+
 **Étape 1 : une première mesure trompeuse.** Après application par l'outil Microsoft LGPO (stratégie locale « Configuration utilisateur »), la mesure réalisée depuis la console élevée indique 13/13. Or cette console s'exécute sous `ADMIN_omar` : elle mesure donc le profil du compte d'élévation, et non celui du compte de travail.
 
 ![Mesure élevée : 13 sur 13 pour ADMIN_omar](captures/04-cis-section-utilisateur/01-mesure-elevee-13-sur-13.png)
@@ -227,7 +267,7 @@ Les 13 contrôles de la section 19 du CIS (notifications sur l'écran de verroui
 
 > **Constat d'audit.** Deux mesures de sécurité peuvent se neutraliser mutuellement : avec Administrator protection, la stratégie locale « utilisateur » ne s'applique plus au compte de travail. La correction retenue n'est pas réappliquée automatiquement et ne couvre pas les comptes créés ultérieurement ; en environnement d'entreprise, ces contrôles doivent être imposés par une GPO de domaine ou par Intune (recommandation R10).
 
-### 4.6 Contre-mesure par la baseline Microsoft 25H2
+### 4.6 Recoupement avec les baselines Microsoft
 
 Aucune liste CIS postérieure à la 24H2 n'est disponible dans HardeningKitty, alors que le poste est en 26H2. La liste **signée** de la baseline Microsoft 25H2, déjà fournie avec l'outil, a donc été utilisée comme référence indépendante la plus proche ; sa signature a été vérifiée avant usage.
 
@@ -245,6 +285,18 @@ Résultat : **265 conformes sur 438**. L'analyse des **173 écarts** montre qu'i
 | Écarts mineurs réels | quelques-uns | Règles ASR, tâche Xbox, version maximale de SMB (R11) |
 
 ![Écarts de la baseline 25H2](captures/05-baseline-microsoft-25h2/02-ecarts-baseline-25h2.png)
+
+**Recoupement avec la baseline Microsoft 26H2 (Policy Analyzer).** La baseline officielle Windows 11 v26H2, de même version que le poste, a été comparée à l'état effectif de la machine au moyen de Microsoft Policy Analyzer. Le script d'installation de la baseline n'a pas été exécuté : il aurait écrasé la configuration auditée.
+
+![Policy Analyzer : 426 réglages comparés](captures/05-baseline-microsoft-26h2/01-policy-analyzer-426-reglages.png)
+
+| ![426 réglages : 199 identiques, 227 différents](captures/05-baseline-microsoft-26h2/02-comparaison-199-identiques.png) | ![205 non configurés, 22 valeurs différentes](captures/05-baseline-microsoft-26h2/03-ecarts-valeur-differente.png) |
+|:---:|:---:|
+| *426 réglages comparés : 199 identiques, 227 différents* | *205 réglages non posés par stratégie, 22 valeurs différentes* |
+
+Sur les 22 valeurs différentes, la majorité est **plus stricte** que Microsoft (audit en succès et en échec, verrouillage 5/15/15, SMB 3.1.1). Les réglages non configurés relèvent surtout d'Internet Explorer, de Device Guard et du domaine, ou sont appliqués hors stratégie (préférences Defender). L'écart le plus significatif a été corrigé après sauvegarde de la clé : `TypeOfAdminApprovalMode = 2`, qui active **Administrator protection** (section 4.2).
+
+![TypeOfAdminApprovalMode appliqué à 2](captures/05-baseline-microsoft-26h2/04-administrator-protection-appliquee.png)
 
 ### 4.7 BitLocker : un arbitrage entre protection effective et conformité
 
@@ -290,6 +342,16 @@ Les scénarios ont été exécutés depuis le compte standard `testeur`. Aucun o
 | 4 | Élévation depuis un compte standard | UAC | **Bloqué** | Même message (cause exacte non isolée) |
 | 5 | Protocoles hérités | Réseau | **Bloqué** | SMBv1 désactivé, LLMNR 0, NTLM niveau 5, NetBIOS 0 |
 | 6 | Vol d'identifiants en mémoire | LSASS, WDigest | **Protégé** | `RunAsPPL = 2`, WDigest 0, Wininit 12 « protected process » |
+
+**Tests 1 et 2 : force brute et détection.** Au sixième essai, l'erreur 1909 signale le verrouillage ; le compte apparaît « Locked » et le journal Sécurité contient les événements 4625 (échecs d'ouverture de session) et 4740 (verrouillage).
+
+![Force brute bloquée et détectée](captures/07-tests-attaque/01-force-brute-verrouillage.png)
+
+| ![Exécution bloquée par AppLocker](captures/07-tests-attaque/02-applocker-execution-bloquee.png) | ![Élévation bloquée](captures/07-tests-attaque/03-elevation-bloquee.png) |
+|:---:|:---:|
+| *Test 3 : exécution depuis `C:\Users\Public` bloquée* | *Test 4 : élévation depuis `testeur` bloquée* |
+
+Les tests 5 et 6 s'appuient sur la relecture « Réseau et identité système » de la section 4.2.
 
 > **Nuance.** *Détecté* ne signifie pas *alerté* : les événements sont conservés dans le journal local, mais aucune supervision ne les exploite en temps réel (recommandation R1).
 
@@ -382,12 +444,15 @@ Correspondance indicative : les rapprochements ISO/IEC 27001 et NIST sont propos
 │   ├── apres_user.csv                Mesure de la section utilisateur CIS
 │   └── cis-user-lgpo.txt             Fichier LGPO généré pour la section utilisateur
 └── captures/
+    ├── 00-etat-initial/
     ├── 01-durcissement-machine/
     ├── 02-tests-usage/
     ├── 03-incident-0xEF/
     ├── 04-cis-section-utilisateur/
     ├── 05-baseline-microsoft-25h2/
-    └── 06-bitlocker/
+    ├── 05-baseline-microsoft-26h2/
+    ├── 06-bitlocker/
+    └── 07-tests-attaque/
 ```
 
 ---
