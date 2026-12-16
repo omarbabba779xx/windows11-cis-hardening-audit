@@ -1,0 +1,6 @@
+"ID","Category","Name","Severity","Result","Recommended","TestResult","SeverityFinding","DefaultValue","Filter"
+"10000","Administrative Templates: Start Menu and Taskbar","Notifications: Turn off toast notifications on the lock screen","Passed","1","1","Passed","Medium","False",""
+"10001","Administrative Templates: Windows Components","Cloud Content: Do not suggest third-party content in Windows spotlight","Passed","1","1","Passed","Medium","False",""
+"10002","Administrative Templates: Windows Components","Internet Explorer: Turn on the auto-complete feature for user names and passwords on forms (Main)","Medium","","no","Failed","Medium","True",""
+"10003","Administrative Templates: Windows Components","Internet Explorer: Turn on the auto-complete feature for user names and passwords on forms (Control Panel)","Medium","","1","Failed","Medium","True",""
+"10004","Administrative Templates: Windows Components","Internet Explorer: Turn on the auto-complete feature for user names and passwords on forms (Ask)","Medium","","no","Failed","Medium","True",""

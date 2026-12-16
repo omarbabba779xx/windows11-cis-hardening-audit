@@ -1,0 +1,4 @@
+﻿"Mesure","Total","Conformes","Low","Medium","High","Rapport"
+"CIS 24H2 machine","647","618","0","29","0","final_cis24h2_machine_20261216-1234.csv"
+"Microsoft baseline 25H2 machine","438","265","1","172","0","final_msft25h2_machine_20261216-1234.csv"
+"Microsoft baseline 25H2 user","5","2","0","3","0","final_msft25h2_user_20261216-1234.csv"
